@@ -1,0 +1,1202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Calorie Tracker</title>
+<style>
+  :root {
+    --primary: #4CAF50;
+    --primary-dark: #388E3C;
+    --danger: #e53935;
+    --bg: #f5f5f5;
+    --card: #ffffff;
+    --text: #212121;
+    --text-secondary: #757575;
+    --border: #e0e0e0;
+    --protein-color: #42A5F5;
+    --carbs-color: #FFA726;
+    --fat-color: #EF5350;
+    --ring-bg: #e0e0e0;
+    --tab-height: 60px;
+    --header-height: 56px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    padding-top: var(--header-height);
+    padding-bottom: var(--tab-height);
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* Header */
+  .header {
+    position: fixed; top: 0; left: 0; right: 0;
+    height: var(--header-height);
+    background: var(--primary);
+    color: white;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 16px;
+    z-index: 100;
+    box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+  }
+  .header h1 { font-size: 18px; font-weight: 600; }
+  .header-right { display: flex; gap: 12px; align-items: center; }
+  .header input[type="date"] {
+    background: rgba(255,255,255,0.2); border: none; color: white;
+    padding: 6px 8px; border-radius: 6px; font-size: 14px;
+    color-scheme: dark;
+  }
+  .settings-btn {
+    background: none; border: none; color: white; font-size: 22px; cursor: pointer; padding: 4px;
+  }
+
+  /* Tab bar */
+  .tab-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    height: var(--tab-height);
+    background: var(--card);
+    display: flex;
+    border-top: 1px solid var(--border);
+    z-index: 100;
+  }
+  .tab-btn {
+    flex: 1; display: flex; flex-direction: column; align-items: center;
+    justify-content: center; gap: 2px;
+    background: none; border: none; color: var(--text-secondary);
+    font-size: 11px; cursor: pointer; transition: color 0.2s;
+  }
+  .tab-btn.active { color: var(--primary); }
+  .tab-btn .tab-icon { font-size: 22px; }
+
+  /* Tab content */
+  .tab-content { display: none; padding: 16px; }
+  .tab-content.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: var(--card); border-radius: 12px;
+    padding: 16px; margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+
+  /* Calorie Ring */
+  .ring-container { display: flex; flex-direction: column; align-items: center; padding: 8px 0; }
+  .ring-svg { width: 180px; height: 180px; transform: rotate(-90deg); }
+  .ring-bg { fill: none; stroke: var(--ring-bg); stroke-width: 12; }
+  .ring-fill { fill: none; stroke: var(--primary); stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 0.5s ease, stroke 0.3s; }
+  .ring-fill.over { stroke: var(--danger); }
+  .ring-text {
+    position: relative; top: -115px; text-align: center; margin-bottom: -40px;
+  }
+  .ring-calories { font-size: 32px; font-weight: 700; }
+  .ring-label { font-size: 13px; color: var(--text-secondary); }
+
+  /* Macro bars */
+  .macros { display: flex; gap: 12px; margin-top: 8px; }
+  .macro-item { flex: 1; text-align: center; }
+  .macro-bar-bg {
+    height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; margin-top: 4px;
+  }
+  .macro-bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s; }
+  .macro-bar-fill.protein { background: var(--protein-color); }
+  .macro-bar-fill.carbs { background: var(--carbs-color); }
+  .macro-bar-fill.fat { background: var(--fat-color); }
+  .macro-label { font-size: 11px; color: var(--text-secondary); }
+  .macro-value { font-size: 14px; font-weight: 600; }
+
+  /* Food log */
+  .food-log-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .food-log-header h3 { font-size: 15px; }
+  .food-entry {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .food-entry:last-child { border-bottom: none; }
+  .food-info { flex: 1; }
+  .food-name { font-size: 14px; font-weight: 500; }
+  .food-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .food-cals { font-size: 15px; font-weight: 600; margin-right: 8px; white-space: nowrap; }
+  .delete-btn {
+    background: none; border: none; color: var(--danger); font-size: 18px;
+    cursor: pointer; padding: 4px 8px; opacity: 0.6;
+  }
+  .delete-btn:hover { opacity: 1; }
+
+  /* Add tab */
+  .search-bar {
+    display: flex; gap: 8px; margin-bottom: 12px;
+  }
+  .search-bar input {
+    flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 8px;
+    font-size: 16px; outline: none;
+  }
+  .search-bar input:focus { border-color: var(--primary); }
+  .search-bar button, .photo-btn, .confirm-btn {
+    padding: 10px 18px; background: var(--primary); color: white;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 600;
+    cursor: pointer; white-space: nowrap;
+  }
+  .search-bar button:active, .photo-btn:active { background: var(--primary-dark); }
+
+  .ai-search-bar { display: flex; gap: 8px; margin-bottom: 12px; }
+  .ai-search-btn {
+    flex: 1; padding: 12px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    color: white; border: none; border-radius: 8px; font-size: 14px;
+    font-weight: 600; cursor: pointer;
+  }
+  .ai-search-btn:active { opacity: 0.85; }
+  .ai-search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .or-divider {
+    text-align: center; color: var(--text-secondary); font-size: 12px;
+    margin-bottom: 12px; position: relative;
+  }
+  .or-divider::before, .or-divider::after {
+    content: ''; position: absolute; top: 50%; width: 40%; height: 1px; background: var(--border);
+  }
+  .or-divider::before { left: 0; }
+  .or-divider::after { right: 0; }
+
+  .ai-items-list { margin-top: 8px; }
+  .ai-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 10px; border: 1px solid var(--border); border-radius: 8px; margin-bottom: 8px;
+  }
+  .ai-item .food-info { flex: 1; }
+  .ai-item .food-name { font-size: 14px; font-weight: 500; }
+  .ai-item .food-meta { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .ai-item .food-cals { font-size: 14px; font-weight: 600; margin-right: 8px; }
+  .ai-item-add {
+    padding: 6px 14px; background: var(--primary); color: white;
+    border: none; border-radius: 6px; font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .ai-add-all {
+    width: 100%; padding: 12px; background: var(--primary); color: white;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 600;
+    cursor: pointer; margin-top: 4px;
+  }
+
+  .photo-section { display: flex; gap: 8px; margin-bottom: 12px; }
+  .photo-btn { flex: 1; padding: 14px; font-size: 14px; text-align: center; }
+  .photo-btn.secondary { background: #f0f0f0; color: var(--text); }
+
+  .search-results { max-height: 400px; overflow-y: auto; }
+  .result-item {
+    padding: 12px; border-bottom: 1px solid var(--border);
+    cursor: pointer; transition: background 0.15s;
+  }
+  .result-item:active { background: #f0f0f0; }
+  .result-item .food-name { font-size: 14px; }
+  .result-item .food-serving { font-size: 12px; color: var(--text-secondary); }
+  .result-item .food-macros { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
+  .result-source { font-size: 10px; color: var(--primary); font-weight: 600; margin-top: 2px; }
+
+  .qty-modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200;
+  }
+  .qty-modal {
+    background: white; border-radius: 16px; padding: 24px; width: 300px; max-width: 90vw;
+  }
+  .qty-modal h3 { margin-bottom: 4px; font-size: 16px; }
+  .qty-modal .serving-info { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; }
+  .qty-modal label { font-size: 13px; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+  .qty-modal input {
+    width: 100%; padding: 10px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 16px; margin-bottom: 16px; text-align: center;
+  }
+  .qty-modal .macro-preview { font-size: 13px; color: var(--text-secondary); margin-bottom: 16px; text-align: center; }
+  .qty-modal .modal-btns { display: flex; gap: 8px; }
+  .qty-modal .modal-btns button { flex: 1; padding: 12px; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .qty-modal .cancel-btn { background: #f0f0f0; border: none; color: var(--text); }
+  .qty-modal .add-btn { background: var(--primary); border: none; color: white; }
+
+  /* Gemini result */
+  .gemini-result {
+    padding: 12px; border: 2px solid var(--primary); border-radius: 10px; margin-top: 8px;
+  }
+  .gemini-result h4 { font-size: 14px; margin-bottom: 8px; }
+  .gemini-result .editable-row {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px;
+  }
+  .gemini-result .editable-row label { width: 60px; color: var(--text-secondary); }
+  .gemini-result .editable-row input {
+    flex: 1; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 14px;
+  }
+  .gemini-result .confirm-btn { width: 100%; margin-top: 8px; padding: 12px; }
+
+  .photo-preview { max-width: 100%; max-height: 200px; border-radius: 8px; margin: 8px 0; }
+  .loading { text-align: center; padding: 20px; color: var(--text-secondary); font-size: 14px; }
+
+  /* History */
+  .history-day {
+    padding: 12px; border-bottom: 1px solid var(--border); cursor: pointer;
+  }
+  .history-day:last-child { border-bottom: none; }
+  .history-day-header { display: flex; justify-content: space-between; align-items: center; }
+  .history-date { font-size: 15px; font-weight: 600; }
+  .history-cals { font-size: 15px; font-weight: 600; }
+  .history-macros { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+  .history-detail { display: none; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .history-detail.open { display: block; }
+
+  /* Settings modal */
+  .settings-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 200; display: none;
+  }
+  .settings-overlay.open { display: flex; }
+  .settings-modal {
+    background: white; border-radius: 16px; padding: 24px; width: 340px; max-width: 90vw;
+  }
+  .settings-modal h2 { font-size: 18px; margin-bottom: 16px; }
+  .settings-modal label { font-size: 13px; color: var(--text-secondary); display: block; margin-bottom: 4px; }
+  .settings-modal input {
+    width: 100%; padding: 10px; border: 1px solid var(--border);
+    border-radius: 8px; font-size: 14px; margin-bottom: 16px;
+  }
+  .settings-modal .save-btn {
+    width: 100%; padding: 12px; background: var(--primary); color: white;
+    border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .settings-close {
+    float: right; background: none; border: none; font-size: 22px; cursor: pointer; color: var(--text-secondary);
+  }
+
+  .empty-state { text-align: center; padding: 40px 20px; color: var(--text-secondary); font-size: 14px; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="header">
+  <h1>Calorie Tracker</h1>
+  <div class="header-right">
+    <input type="date" id="datePicker">
+    <button class="settings-btn" id="settingsBtn" aria-label="Settings">&#9881;</button>
+  </div>
+</header>
+
+<!-- Tab contents -->
+<div id="tabToday" class="tab-content active">
+  <!-- Calorie ring -->
+  <div class="card">
+    <div class="ring-container">
+      <svg class="ring-svg" viewBox="0 0 200 200">
+        <circle class="ring-bg" cx="100" cy="100" r="85"/>
+        <circle class="ring-fill" id="ringFill" cx="100" cy="100" r="85"
+          stroke-dasharray="534.07" stroke-dashoffset="534.07"/>
+      </svg>
+      <div class="ring-text">
+        <div class="ring-calories" id="ringCalories">0</div>
+        <div class="ring-label">of <span id="goalDisplay">2,200</span> cal</div>
+      </div>
+    </div>
+    <div class="macros">
+      <div class="macro-item">
+        <div class="macro-label">Protein</div>
+        <div class="macro-value" id="macroProtein">0g</div>
+        <div class="macro-bar-bg"><div class="macro-bar-fill protein" id="barProtein" style="width:0%"></div></div>
+      </div>
+      <div class="macro-item">
+        <div class="macro-label">Carbs</div>
+        <div class="macro-value" id="macroCarbs">0g</div>
+        <div class="macro-bar-bg"><div class="macro-bar-fill carbs" id="barCarbs" style="width:0%"></div></div>
+      </div>
+      <div class="macro-item">
+        <div class="macro-label">Fat</div>
+        <div class="macro-value" id="macroFat">0g</div>
+        <div class="macro-bar-bg"><div class="macro-bar-fill fat" id="barFat" style="width:0%"></div></div>
+      </div>
+    </div>
+  </div>
+  <!-- Food log -->
+  <div class="card">
+    <div class="food-log-header">
+      <h3>Today's Log</h3>
+    </div>
+    <div id="foodLog"></div>
+  </div>
+</div>
+
+<div id="tabAdd" class="tab-content">
+  <div class="card">
+    <div class="search-bar">
+      <input type="text" id="searchInput" placeholder="e.g. 2 rotis with dal and lassi..." autocomplete="off">
+      <button id="searchBtn">Search</button>
+    </div>
+    <div class="ai-search-bar">
+      <button class="ai-search-btn" id="aiSearchBtn">&#10024; Ask AI to break it down</button>
+    </div>
+    <div class="or-divider">or snap a photo</div>
+    <div class="photo-section">
+      <button class="photo-btn" id="cameraBtn">&#128247; Camera</button>
+      <button class="photo-btn secondary" id="uploadBtn">&#128206; Upload</button>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <input type="file" id="cameraInput" accept="image/*" capture="environment" hidden>
+    </div>
+    <div id="photoPreviewArea"></div>
+    <div id="geminiResult"></div>
+    <div id="searchResults" class="search-results"></div>
+  </div>
+</div>
+
+<div id="tabHistory" class="tab-content">
+  <div class="card">
+    <h3 style="margin-bottom:12px; font-size:15px;">History</h3>
+    <div id="historyList"></div>
+  </div>
+</div>
+
+<!-- Tab bar -->
+<nav class="tab-bar">
+  <button class="tab-btn active" data-tab="tabToday">
+    <span class="tab-icon">&#128200;</span> Today
+  </button>
+  <button class="tab-btn" data-tab="tabAdd">
+    <span class="tab-icon">&#10133;</span> Add
+  </button>
+  <button class="tab-btn" data-tab="tabHistory">
+    <span class="tab-icon">&#128197;</span> History
+  </button>
+</nav>
+
+<!-- Settings modal -->
+<div class="settings-overlay" id="settingsOverlay">
+  <div class="settings-modal">
+    <button class="settings-close" id="settingsClose">&times;</button>
+    <h2>Settings</h2>
+    <label for="settingGoal">Daily Calorie Goal</label>
+    <input type="number" id="settingGoal" value="2200" min="500" max="10000">
+    <label for="settingGemini">Gemini API Key</label>
+    <input type="text" id="settingGemini" placeholder="Paste your Gemini API key">
+    <button class="save-btn" id="settingsSave">Save</button>
+  </div>
+</div>
+
+<!-- Quantity modal (dynamically shown) -->
+<div id="qtyModalOverlay" class="qty-modal-overlay" style="display:none;">
+  <div class="qty-modal">
+    <h3 id="qtyFoodName"></h3>
+    <div class="serving-info" id="qtyServing"></div>
+    <label>Number of servings</label>
+    <input type="number" id="qtyInput" value="1" min="0.25" step="0.25">
+    <div class="macro-preview" id="qtyPreview"></div>
+    <div class="modal-btns">
+      <button class="cancel-btn" id="qtyCancel">Cancel</button>
+      <button class="add-btn" id="qtyAdd">Add</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== Indian Food Database =====
+const FOOD_DB = [
+  // Dal & Lentils
+  { name:"Dal Tadka", aliases:["yellow dal","toor dal tadka","arhar dal"], servingDescription:"1 bowl (200ml)", calories:180, protein:10, carbs:22, fat:6 },
+  { name:"Dal Makhani", aliases:["maa ki dal","black dal"], servingDescription:"1 bowl (200ml)", calories:260, protein:12, carbs:24, fat:14 },
+  { name:"Moong Dal", aliases:["green gram dal","mung dal"], servingDescription:"1 bowl (200ml)", calories:150, protein:11, carbs:20, fat:3 },
+  { name:"Chana Dal", aliases:["bengal gram dal","split chickpea"], servingDescription:"1 bowl (200ml)", calories:190, protein:12, carbs:26, fat:4 },
+  { name:"Masoor Dal", aliases:["red lentil dal","masur dal"], servingDescription:"1 bowl (200ml)", calories:160, protein:10, carbs:22, fat:3 },
+  { name:"Urad Dal", aliases:["black gram dal"], servingDescription:"1 bowl (200ml)", calories:170, protein:11, carbs:22, fat:4 },
+  { name:"Sambhar", aliases:["sambar","lentil vegetable stew"], servingDescription:"1 bowl (200ml)", calories:140, protein:7, carbs:20, fat:4 },
+  { name:"Rasam", aliases:["pepper water","tomato rasam"], servingDescription:"1 bowl (200ml)", calories:60, protein:2, carbs:10, fat:1 },
+  { name:"Rajma", aliases:["rajma masala","kidney beans curry"], servingDescription:"1 bowl (200ml)", calories:210, protein:10, carbs:30, fat:5 },
+  { name:"Chole", aliases:["chana masala","chickpea curry","chhole"], servingDescription:"1 bowl (200ml)", calories:240, protein:11, carbs:32, fat:8 },
+
+  // Paneer dishes
+  { name:"Paneer Butter Masala", aliases:["paneer makhani","butter paneer"], servingDescription:"1 medium bowl", calories:400, protein:18, carbs:14, fat:30 },
+  { name:"Palak Paneer", aliases:["spinach paneer","saag paneer"], servingDescription:"1 bowl", calories:300, protein:16, carbs:10, fat:22 },
+  { name:"Paneer Tikka", aliases:["grilled paneer","tandoori paneer"], servingDescription:"6 pieces", calories:280, protein:18, carbs:8, fat:20 },
+  { name:"Shahi Paneer", aliases:["royal paneer"], servingDescription:"1 bowl", calories:370, protein:16, carbs:12, fat:28 },
+  { name:"Kadai Paneer", aliases:["karahi paneer"], servingDescription:"1 bowl", calories:350, protein:17, carbs:10, fat:26 },
+  { name:"Matar Paneer", aliases:["peas paneer","paneer peas"], servingDescription:"1 bowl", calories:320, protein:16, carbs:16, fat:22 },
+  { name:"Paneer Bhurji", aliases:["scrambled paneer"], servingDescription:"1 serving", calories:290, protein:18, carbs:6, fat:22 },
+  { name:"Paneer Paratha", aliases:["paneer stuffed paratha"], servingDescription:"1 paratha", calories:300, protein:12, carbs:32, fat:14 },
+
+  // Rotis & Breads
+  { name:"Roti", aliases:["chapati","phulka","whole wheat roti"], servingDescription:"1 piece", calories:80, protein:3, carbs:15, fat:1 },
+  { name:"Paratha", aliases:["plain paratha","wheat paratha"], servingDescription:"1 piece", calories:150, protein:4, carbs:22, fat:5 },
+  { name:"Aloo Paratha", aliases:["potato paratha","stuffed paratha"], servingDescription:"1 piece", calories:210, protein:5, carbs:30, fat:8 },
+  { name:"Gobi Paratha", aliases:["cauliflower paratha"], servingDescription:"1 piece", calories:190, protein:5, carbs:28, fat:7 },
+  { name:"Naan", aliases:["tandoori naan","plain naan"], servingDescription:"1 piece", calories:260, protein:7, carbs:42, fat:7 },
+  { name:"Butter Naan", aliases:["naan with butter"], servingDescription:"1 piece", calories:310, protein:7, carbs:42, fat:12 },
+  { name:"Garlic Naan", aliases:["lehsun naan"], servingDescription:"1 piece", calories:300, protein:8, carbs:44, fat:10 },
+  { name:"Kulcha", aliases:["amritsari kulcha"], servingDescription:"1 piece", calories:280, protein:7, carbs:38, fat:10 },
+  { name:"Puri", aliases:["poori","deep fried bread"], servingDescription:"1 piece", calories:120, protein:2, carbs:14, fat:6 },
+  { name:"Bhatura", aliases:["bhatoora","chole bhature bread"], servingDescription:"1 piece", calories:250, protein:5, carbs:32, fat:12 },
+  { name:"Thepla", aliases:["gujarati thepla","methi thepla"], servingDescription:"1 piece", calories:130, protein:4, carbs:18, fat:5 },
+  { name:"Missi Roti", aliases:["besan roti","gram flour roti"], servingDescription:"1 piece", calories:120, protein:5, carbs:16, fat:4 },
+  { name:"Rumali Roti", aliases:["thin roti","handkerchief roti"], servingDescription:"1 piece", calories:90, protein:3, carbs:16, fat:1 },
+
+  // Rice dishes
+  { name:"Plain Rice", aliases:["steamed rice","white rice","chawal"], servingDescription:"1 cup cooked", calories:200, protein:4, carbs:44, fat:0.5 },
+  { name:"Jeera Rice", aliases:["cumin rice"], servingDescription:"1 cup", calories:230, protein:4, carbs:42, fat:5 },
+  { name:"Vegetable Pulao", aliases:["veg pulav","pulao"], servingDescription:"1 cup", calories:250, protein:5, carbs:40, fat:7 },
+  { name:"Biryani (Veg)", aliases:["vegetable biryani","veg biryani","hyderabadi biryani veg"], servingDescription:"1 plate", calories:350, protein:8, carbs:50, fat:12 },
+  { name:"Curd Rice", aliases:["dahi chawal","thayir sadam","yogurt rice"], servingDescription:"1 cup", calories:220, protein:6, carbs:36, fat:5 },
+  { name:"Lemon Rice", aliases:["chitranna","nimbu chawal"], servingDescription:"1 cup", calories:230, protein:4, carbs:40, fat:6 },
+  { name:"Tamarind Rice", aliases:["puliyodharai","pulihora"], servingDescription:"1 cup", calories:240, protein:4, carbs:42, fat:6 },
+  { name:"Khichdi", aliases:["moong dal khichdi","dal rice"], servingDescription:"1 bowl", calories:200, protein:8, carbs:32, fat:4 },
+
+  // Sabzi / Vegetables
+  { name:"Aloo Gobi", aliases:["potato cauliflower","gobi aloo"], servingDescription:"1 bowl", calories:180, protein:4, carbs:22, fat:8 },
+  { name:"Bhindi Masala", aliases:["okra masala","lady finger"], servingDescription:"1 bowl", calories:150, protein:3, carbs:14, fat:9 },
+  { name:"Baingan Bharta", aliases:["roasted eggplant","smoked aubergine"], servingDescription:"1 bowl", calories:160, protein:3, carbs:14, fat:10 },
+  { name:"Aloo Matar", aliases:["potato peas curry"], servingDescription:"1 bowl", calories:190, protein:5, carbs:26, fat:7 },
+  { name:"Mixed Veg Curry", aliases:["mixed vegetable","sabzi"], servingDescription:"1 bowl", calories:170, protein:4, carbs:18, fat:8 },
+  { name:"Palak Sabzi", aliases:["spinach dry","palak stir fry"], servingDescription:"1 bowl", calories:100, protein:4, carbs:8, fat:6 },
+  { name:"Lauki Sabzi", aliases:["bottle gourd","ghia sabzi","dudhi"], servingDescription:"1 bowl", calories:90, protein:2, carbs:12, fat:4 },
+  { name:"Tinda Masala", aliases:["apple gourd","tinda curry"], servingDescription:"1 bowl", calories:100, protein:2, carbs:12, fat:5 },
+  { name:"Karela Sabzi", aliases:["bitter gourd","karela fry"], servingDescription:"1 bowl", calories:110, protein:3, carbs:10, fat:7 },
+  { name:"Methi Aloo", aliases:["fenugreek potato"], servingDescription:"1 bowl", calories:170, protein:4, carbs:22, fat:7 },
+  { name:"Cabbage Sabzi", aliases:["patta gobi","band gobi sabzi"], servingDescription:"1 bowl", calories:100, protein:3, carbs:10, fat:5 },
+  { name:"Beans Sabzi", aliases:["french beans stir fry","green beans"], servingDescription:"1 bowl", calories:90, protein:3, carbs:10, fat:4 },
+  { name:"Aloo Jeera", aliases:["cumin potatoes"], servingDescription:"1 bowl", calories:180, protein:3, carbs:24, fat:8 },
+  { name:"Dum Aloo", aliases:["baby potato curry","kashmiri dum aloo"], servingDescription:"1 bowl", calories:280, protein:5, carbs:28, fat:16 },
+  { name:"Mushroom Masala", aliases:["mushroom curry"], servingDescription:"1 bowl", calories:160, protein:6, carbs:10, fat:10 },
+  { name:"Malai Kofta", aliases:["paneer kofta curry"], servingDescription:"1 bowl", calories:380, protein:10, carbs:20, fat:28 },
+
+  // Snacks
+  { name:"Samosa", aliases:["veg samosa","potato samosa"], servingDescription:"1 piece", calories:200, protein:4, carbs:24, fat:10 },
+  { name:"Pakora", aliases:["pakoda","bhajiya","onion pakora"], servingDescription:"5 pieces", calories:250, protein:5, carbs:22, fat:16 },
+  { name:"Vada Pav", aliases:["batata vada pav"], servingDescription:"1 piece", calories:310, protein:6, carbs:38, fat:14 },
+  { name:"Pav Bhaji", aliases:["mumbai pav bhaji"], servingDescription:"2 pav + bhaji", calories:450, protein:10, carbs:55, fat:20 },
+  { name:"Dosa", aliases:["plain dosa","masala dosa base"], servingDescription:"1 piece", calories:120, protein:3, carbs:18, fat:4 },
+  { name:"Masala Dosa", aliases:["potato dosa"], servingDescription:"1 piece", calories:250, protein:5, carbs:36, fat:10 },
+  { name:"Idli", aliases:["steamed idli"], servingDescription:"2 pieces", calories:130, protein:4, carbs:26, fat:1 },
+  { name:"Medu Vada", aliases:["urad dal vada","wada"], servingDescription:"2 pieces", calories:240, protein:8, carbs:20, fat:14 },
+  { name:"Upma", aliases:["rava upma","suji upma"], servingDescription:"1 bowl", calories:200, protein:5, carbs:28, fat:7 },
+  { name:"Poha", aliases:["flattened rice","beaten rice"], servingDescription:"1 bowl", calories:180, protein:4, carbs:30, fat:5 },
+  { name:"Uttapam", aliases:["onion uttapam","thick dosa"], servingDescription:"1 piece", calories:200, protein:5, carbs:30, fat:6 },
+  { name:"Dhokla", aliases:["besan dhokla","khaman"], servingDescription:"4 pieces", calories:180, protein:7, carbs:26, fat:5 },
+  { name:"Khandvi", aliases:["gujarati khandvi"], servingDescription:"6 pieces", calories:150, protein:6, carbs:18, fat:5 },
+  { name:"Bhel Puri", aliases:["bhel","puffed rice snack"], servingDescription:"1 plate", calories:200, protein:4, carbs:32, fat:6 },
+  { name:"Sev Puri", aliases:["chaat"], servingDescription:"6 pieces", calories:220, protein:4, carbs:28, fat:10 },
+  { name:"Pani Puri", aliases:["gol gappa","puchka"], servingDescription:"6 pieces", calories:180, protein:3, carbs:28, fat:6 },
+  { name:"Aloo Tikki", aliases:["potato cutlet","tikki"], servingDescription:"2 pieces", calories:220, protein:4, carbs:28, fat:10 },
+  { name:"Kachori", aliases:["moong dal kachori","raj kachori"], servingDescription:"1 piece", calories:230, protein:5, carbs:24, fat:13 },
+  { name:"Bread Pakora", aliases:["bread bhaji"], servingDescription:"2 pieces", calories:280, protein:6, carbs:28, fat:16 },
+  { name:"Spring Roll (Veg)", aliases:["chinese spring roll"], servingDescription:"2 pieces", calories:200, protein:4, carbs:24, fat:10 },
+  { name:"Veg Momos", aliases:["steamed dumplings","veg dumplings"], servingDescription:"6 pieces", calories:210, protein:6, carbs:30, fat:7 },
+  { name:"Sandwich (Veg)", aliases:["grilled sandwich","bombay sandwich"], servingDescription:"1 sandwich", calories:280, protein:8, carbs:32, fat:12 },
+
+  // Drinks
+  { name:"Chai (with milk & sugar)", aliases:["masala chai","tea","indian tea"], servingDescription:"1 cup (150ml)", calories:80, protein:2, carbs:10, fat:3 },
+  { name:"Chai (no sugar)", aliases:["sugar free tea","plain chai"], servingDescription:"1 cup (150ml)", calories:40, protein:2, carbs:3, fat:3 },
+  { name:"Coffee (with milk & sugar)", aliases:["filter coffee","indian coffee"], servingDescription:"1 cup", calories:90, protein:2, carbs:12, fat:3 },
+  { name:"Black Coffee", aliases:["coffee no milk"], servingDescription:"1 cup", calories:5, protein:0, carbs:1, fat:0 },
+  { name:"Lassi (Sweet)", aliases:["sweet yogurt drink","meethi lassi"], servingDescription:"1 glass (250ml)", calories:200, protein:6, carbs:30, fat:6 },
+  { name:"Lassi (Salt)", aliases:["salted lassi","namkeen lassi","chaas"], servingDescription:"1 glass (250ml)", calories:80, protein:4, carbs:6, fat:4 },
+  { name:"Mango Lassi", aliases:["aam lassi"], servingDescription:"1 glass (250ml)", calories:250, protein:6, carbs:38, fat:7 },
+  { name:"Buttermilk", aliases:["chaach","mattha"], servingDescription:"1 glass (250ml)", calories:40, protein:2, carbs:4, fat:2 },
+  { name:"Nimbu Pani", aliases:["lemon water","shikanji","nimbu sharbat"], servingDescription:"1 glass", calories:50, protein:0, carbs:12, fat:0 },
+  { name:"Jaljeera", aliases:["jal jeera","cumin water"], servingDescription:"1 glass", calories:30, protein:0, carbs:7, fat:0 },
+  { name:"Coconut Water", aliases:["nariyal pani"], servingDescription:"1 glass (250ml)", calories:50, protein:1, carbs:10, fat:0 },
+  { name:"Badam Milk", aliases:["almond milk drink","badam doodh"], servingDescription:"1 glass", calories:200, protein:7, carbs:24, fat:8 },
+  { name:"Thandai", aliases:["holi drink"], servingDescription:"1 glass", calories:250, protein:6, carbs:30, fat:12 },
+
+  // Sweets & Desserts
+  { name:"Gulab Jamun", aliases:["gulab jaman"], servingDescription:"2 pieces", calories:300, protein:4, carbs:42, fat:12 },
+  { name:"Rasgulla", aliases:["rosogolla"], servingDescription:"2 pieces", calories:200, protein:4, carbs:38, fat:3 },
+  { name:"Jalebi", aliases:["jilebi"], servingDescription:"3 pieces", calories:300, protein:2, carbs:50, fat:10 },
+  { name:"Ladoo (Besan)", aliases:["besan laddu","gram flour ladoo"], servingDescription:"2 pieces", calories:280, protein:5, carbs:30, fat:16 },
+  { name:"Ladoo (Motichoor)", aliases:["motichoor laddu"], servingDescription:"2 pieces", calories:300, protein:4, carbs:40, fat:14 },
+  { name:"Barfi (Kaju)", aliases:["kaju katli","cashew barfi"], servingDescription:"2 pieces", calories:240, protein:4, carbs:28, fat:12 },
+  { name:"Rasmalai", aliases:["ras malai"], servingDescription:"2 pieces", calories:280, protein:8, carbs:32, fat:12 },
+  { name:"Kheer", aliases:["rice pudding","payasam","rice kheer"], servingDescription:"1 bowl", calories:250, protein:6, carbs:36, fat:8 },
+  { name:"Gajar Halwa", aliases:["carrot halwa","gajrela"], servingDescription:"1 bowl", calories:300, protein:5, carbs:38, fat:14 },
+  { name:"Moong Dal Halwa", aliases:["moong halwa"], servingDescription:"1 bowl", calories:350, protein:8, carbs:36, fat:18 },
+  { name:"Sooji Halwa", aliases:["suji halwa","rava sheera"], servingDescription:"1 bowl", calories:280, protein:4, carbs:38, fat:12 },
+  { name:"Shrikhand", aliases:["amrakhand"], servingDescription:"1 bowl", calories:220, protein:6, carbs:32, fat:8 },
+  { name:"Kulfi", aliases:["malai kulfi","indian ice cream"], servingDescription:"1 stick", calories:180, protein:4, carbs:20, fat:10 },
+  { name:"Rabri", aliases:["rabdi"], servingDescription:"1 bowl", calories:300, protein:8, carbs:30, fat:16 },
+
+  // Fruits
+  { name:"Banana", aliases:["kela"], servingDescription:"1 medium", calories:105, protein:1, carbs:27, fat:0 },
+  { name:"Apple", aliases:["seb"], servingDescription:"1 medium", calories:95, protein:0.5, carbs:25, fat:0 },
+  { name:"Mango", aliases:["aam","alphonso"], servingDescription:"1 medium", calories:150, protein:1, carbs:35, fat:1 },
+  { name:"Papaya", aliases:["papita"], servingDescription:"1 cup diced", calories:55, protein:1, carbs:14, fat:0 },
+  { name:"Guava", aliases:["amrud"], servingDescription:"1 medium", calories:70, protein:3, carbs:14, fat:1 },
+  { name:"Orange", aliases:["santra","narangi"], servingDescription:"1 medium", calories:65, protein:1, carbs:16, fat:0 },
+  { name:"Watermelon", aliases:["tarbooz"], servingDescription:"1 cup diced", calories:46, protein:1, carbs:12, fat:0 },
+  { name:"Grapes", aliases:["angoor"], servingDescription:"1 cup", calories:70, protein:1, carbs:18, fat:0 },
+  { name:"Pomegranate", aliases:["anaar"], servingDescription:"1 cup seeds", calories:145, protein:3, carbs:33, fat:2 },
+  { name:"Chikoo", aliases:["sapodilla","sapota"], servingDescription:"1 medium", calories:100, protein:1, carbs:24, fat:1 },
+  { name:"Pineapple", aliases:["ananas"], servingDescription:"1 cup diced", calories:82, protein:1, carbs:22, fat:0 },
+
+  // Basics / Staples
+  { name:"Ghee", aliases:["clarified butter","desi ghee"], servingDescription:"1 tsp (5g)", calories:45, protein:0, carbs:0, fat:5 },
+  { name:"Cooking Oil", aliases:["mustard oil","sunflower oil","refined oil","vegetable oil"], servingDescription:"1 tsp (5ml)", calories:45, protein:0, carbs:0, fat:5 },
+  { name:"Butter", aliases:["amul butter","makhan"], servingDescription:"1 tbsp (14g)", calories:100, protein:0, carbs:0, fat:11 },
+  { name:"Curd / Yogurt", aliases:["dahi","plain yogurt"], servingDescription:"1 cup (200ml)", calories:100, protein:6, carbs:8, fat:4 },
+  { name:"Milk (Full Fat)", aliases:["whole milk","full cream milk","doodh"], servingDescription:"1 glass (250ml)", calories:160, protein:8, carbs:12, fat:8 },
+  { name:"Milk (Toned)", aliases:["toned milk","low fat milk"], servingDescription:"1 glass (250ml)", calories:120, protein:8, carbs:12, fat:3 },
+  { name:"Paneer (Plain)", aliases:["cottage cheese","raw paneer"], servingDescription:"100g", calories:260, protein:18, carbs:3, fat:20 },
+  { name:"Cheese Slice", aliases:["processed cheese","amul cheese"], servingDescription:"1 slice (20g)", calories:60, protein:3, carbs:1, fat:5 },
+  { name:"Boiled Egg (Veg Note: skip if strict veg)", aliases:["anda","egg"], servingDescription:"1 egg", calories:78, protein:6, carbs:1, fat:5 },
+  { name:"Peanuts", aliases:["moongfali","groundnut"], servingDescription:"1/4 cup (30g)", calories:170, protein:7, carbs:5, fat:14 },
+  { name:"Almonds", aliases:["badam"], servingDescription:"10 pieces (14g)", calories:80, protein:3, carbs:3, fat:7 },
+  { name:"Cashews", aliases:["kaju"], servingDescription:"10 pieces (15g)", calories:85, protein:3, carbs:5, fat:7 },
+  { name:"Walnuts", aliases:["akhrot"], servingDescription:"5 halves (14g)", calories:95, protein:2, carbs:2, fat:9 },
+  { name:"Dates", aliases:["khajoor","khajur"], servingDescription:"3 pieces", calories:100, protein:1, carbs:24, fat:0 },
+  { name:"Honey", aliases:["shahad","madhu"], servingDescription:"1 tbsp", calories:60, protein:0, carbs:17, fat:0 },
+  { name:"Sugar", aliases:["cheeni","shakkar"], servingDescription:"1 tsp", calories:20, protein:0, carbs:5, fat:0 },
+  { name:"Jaggery", aliases:["gur","gud"], servingDescription:"1 tbsp (20g)", calories:75, protein:0, carbs:19, fat:0 },
+  { name:"Pickle", aliases:["achar","aam ka achar","mixed pickle"], servingDescription:"1 tbsp", calories:40, protein:0, carbs:2, fat:3 },
+  { name:"Papad", aliases:["papadum","appalam"], servingDescription:"1 piece (roasted)", calories:45, protein:3, carbs:6, fat:1 },
+  { name:"Papad (Fried)", aliases:["fried papadum"], servingDescription:"1 piece", calories:80, protein:3, carbs:6, fat:5 },
+
+  // Popular combos / meals
+  { name:"Thali (North Indian Veg)", aliases:["veg thali","standard thali"], servingDescription:"1 thali (dal+sabzi+3roti+rice+salad)", calories:800, protein:22, carbs:110, fat:25 },
+  { name:"South Indian Meals", aliases:["south indian thali","rice meals"], servingDescription:"1 plate (rice+sambhar+rasam+poriyal+curd)", calories:700, protein:18, carbs:105, fat:18 },
+  { name:"Chole Bhature", aliases:["chhole bhature"], servingDescription:"2 bhature + chole", calories:700, protein:18, carbs:72, fat:34 },
+  { name:"Rajma Chawal", aliases:["rajma rice"], servingDescription:"1 plate", calories:420, protein:14, carbs:65, fat:10 },
+  { name:"Dal Chawal", aliases:["dal rice","lentils and rice"], servingDescription:"1 plate", calories:380, protein:14, carbs:60, fat:7 },
+  { name:"Kadhi Chawal", aliases:["kadhi rice","yogurt curry rice"], servingDescription:"1 plate", calories:400, protein:10, carbs:55, fat:14 },
+
+  // Indo-Chinese
+  { name:"Veg Manchurian", aliases:["manchurian","gobi manchurian"], servingDescription:"1 plate dry", calories:300, protein:5, carbs:30, fat:18 },
+  { name:"Veg Fried Rice", aliases:["chinese fried rice"], servingDescription:"1 plate", calories:350, protein:7, carbs:50, fat:12 },
+  { name:"Hakka Noodles", aliases:["veg noodles","chow mein"], servingDescription:"1 plate", calories:380, protein:8, carbs:52, fat:14 },
+  { name:"Chilli Paneer", aliases:["paneer chilli"], servingDescription:"1 plate", calories:350, protein:16, carbs:16, fat:24 },
+  { name:"Veg Sweet Corn Soup", aliases:["corn soup"], servingDescription:"1 bowl", calories:120, protein:3, carbs:18, fat:4 },
+  { name:"Hot and Sour Soup", aliases:["chinese soup"], servingDescription:"1 bowl", calories:100, protein:3, carbs:14, fat:3 },
+
+  // Pizza/Burger/Fast food
+  { name:"Veg Pizza Slice", aliases:["pizza","margherita slice"], servingDescription:"1 slice (regular)", calories:230, protein:8, carbs:28, fat:10 },
+  { name:"Veg Burger", aliases:["aloo tikki burger","mcveggie"], servingDescription:"1 burger", calories:350, protein:10, carbs:42, fat:14 },
+  { name:"French Fries", aliases:["fries","finger chips"], servingDescription:"medium serving", calories:320, protein:4, carbs:40, fat:16 },
+  { name:"Pasta (Veg)", aliases:["penne","spaghetti","red sauce pasta"], servingDescription:"1 plate", calories:380, protein:10, carbs:52, fat:14 },
+  { name:"Maggi Noodles", aliases:["maggi","instant noodles","2 min noodles"], servingDescription:"1 packet", calories:310, protein:7, carbs:42, fat:13 },
+];
+
+// ===== App State =====
+let state = {
+  entries: {},
+  geminiApiKey: '',
+  calorieGoal: 2200,
+  currentDate: todayStr(),
+};
+
+function todayStr() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+
+function loadState() {
+  try {
+    const saved = localStorage.getItem('calorieTracker');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      state.entries = parsed.entries || {};
+      state.geminiApiKey = parsed.geminiApiKey || '';
+      state.calorieGoal = parsed.calorieGoal || 2200;
+    }
+  } catch(e) { console.error('Failed to load state', e); }
+  state.currentDate = todayStr();
+}
+
+function saveState() {
+  localStorage.setItem('calorieTracker', JSON.stringify({
+    entries: state.entries,
+    geminiApiKey: state.geminiApiKey,
+    calorieGoal: state.calorieGoal,
+  }));
+}
+
+function getEntries(date) { return state.entries[date] || []; }
+
+function addEntry(date, entry) {
+  if (!state.entries[date]) state.entries[date] = [];
+  state.entries[date].push(entry);
+  saveState();
+}
+
+function deleteEntry(date, id) {
+  if (state.entries[date]) {
+    state.entries[date] = state.entries[date].filter(e => e.id !== id);
+    if (state.entries[date].length === 0) delete state.entries[date];
+    saveState();
+  }
+}
+
+function uuid() {
+  return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+
+function nowTime() {
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
+// ===== Fuzzy Search =====
+function searchFoodDB(query) {
+  if (!query.trim()) return [];
+  // Filter out common filler words
+  const stopWords = new Set(['with','and','a','the','of','in','on','for','or','some','one','two','three','four','half']);
+  const keywords = query.toLowerCase().split(/\s+/)
+    .filter(kw => kw.length >= 2 && !stopWords.has(kw));
+  if (keywords.length === 0) return [];
+
+  const scored = FOOD_DB.map(food => {
+    const nameLC = food.name.toLowerCase();
+    const words = (nameLC + ' ' + food.aliases.join(' ').toLowerCase()).split(/[\s,()]+/);
+    let score = 0;
+    for (const kw of keywords) {
+      // Require keyword to match a whole word (or start of a word), min 3 chars for substring
+      const wordMatch = words.some(w => w === kw || w.startsWith(kw));
+      if (wordMatch) {
+        score += 3;
+      } else if (kw.length >= 3 && words.some(w => w.includes(kw))) {
+        score += 1;
+      }
+    }
+    // Bonus for exact name start
+    if (nameLC.startsWith(keywords[0])) score += 4;
+    // Bonus if all keywords matched
+    const matchedCount = keywords.filter(kw => words.some(w => w === kw || w.startsWith(kw))).length;
+    if (matchedCount === keywords.length && keywords.length > 1) score += 3;
+    return { food, score };
+  }).filter(s => s.score >= 3); // Require at least one solid word match
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, 10).map(s => s.food);
+}
+
+// ===== USDA API =====
+async function searchUSDA(query) {
+  try {
+    const url = `https://api.nal.usda.gov/fdc/v1/foods/search?api_key=DEMO_KEY&query=${encodeURIComponent(query)}&pageSize=8&dataType=Survey%20(FNDDS)`;
+    const res = await fetch(url);
+    if (!res.ok) return [];
+    const data = await res.json();
+    if (!data.foods) return [];
+    return data.foods.map(f => {
+      const nutrients = {};
+      (f.foodNutrients || []).forEach(n => {
+        if (n.nutrientName === 'Energy') nutrients.calories = Math.round(n.value || 0);
+        if (n.nutrientName === 'Protein') nutrients.protein = Math.round(n.value || 0);
+        if (n.nutrientName === 'Carbohydrate, by difference') nutrients.carbs = Math.round(n.value || 0);
+        if (n.nutrientName === 'Total lipid (fat)') nutrients.fat = Math.round(n.value || 0);
+      });
+      return {
+        name: f.description,
+        aliases: [],
+        servingDescription: '100g (USDA)',
+        calories: nutrients.calories || 0,
+        protein: nutrients.protein || 0,
+        carbs: nutrients.carbs || 0,
+        fat: nutrients.fat || 0,
+        source: 'USDA',
+      };
+    });
+  } catch (e) {
+    console.error('USDA search failed', e);
+    return [];
+  }
+}
+
+// ===== Gemini API =====
+async function analyzePhoto(base64Image) {
+  if (!state.geminiApiKey) {
+    alert('Please set your Gemini API key in Settings first.');
+    return null;
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.geminiApiKey}`;
+  const body = {
+    contents: [{
+      parts: [
+        { text: "Identify the food in this image. Respond ONLY with a JSON object (no markdown, no code fences) in this exact format: {\"name\": \"food name\", \"servingDescription\": \"estimated portion\", \"calories\": number, \"protein\": number, \"carbs\": number, \"fat\": number}. Estimate the calories and macronutrients for the portion shown. If it's an Indian dish, use typical Indian recipe values." },
+        { inlineData: { mimeType: "image/jpeg", data: base64Image } }
+      ]
+    }]
+  };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err);
+    }
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    // Try to extract JSON from the response
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0]);
+    }
+    throw new Error('Could not parse Gemini response');
+  } catch (e) {
+    console.error('Gemini error', e);
+    alert('Gemini API error: ' + e.message);
+    return null;
+  }
+}
+
+// ===== Gemini Text Analysis =====
+async function analyzeTextWithGemini(query) {
+  if (!state.geminiApiKey) {
+    alert('Please set your Gemini API key in Settings first.');
+    return null;
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.geminiApiKey}`;
+  const body = {
+    contents: [{
+      parts: [
+        { text: `The user is logging food they ate. Parse this into individual food items with calorie and macronutrient estimates. Use typical Indian serving sizes and recipes when applicable.
+
+User input: "${query}"
+
+Respond ONLY with a JSON array (no markdown, no code fences) in this exact format:
+[{"name": "food name with portion", "calories": number, "protein": number, "carbs": number, "fat": number}]
+
+Each item should be a separate food. For example "2 rotis with dal" should become two items: one for 2 rotis and one for 1 bowl dal. Be specific about portions in the name (e.g. "Roti (x2)", "Dal Tadka, 1 bowl").` }
+      ]
+    }]
+  };
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const err = await res.text();
+      throw new Error(err);
+    }
+    const data = await res.json();
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const jsonMatch = text.match(/\[[\s\S]*\]/);
+    if (jsonMatch) {
+      return JSON.parse(jsonMatch[0]);
+    }
+    // Try single object
+    const objMatch = text.match(/\{[\s\S]*\}/);
+    if (objMatch) {
+      return [JSON.parse(objMatch[0])];
+    }
+    throw new Error('Could not parse Gemini response');
+  } catch (e) {
+    console.error('Gemini text error', e);
+    alert('Gemini API error: ' + e.message);
+    return null;
+  }
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+// ===== UI Rendering =====
+const $ = id => document.getElementById(id);
+
+function renderDashboard() {
+  const entries = getEntries(state.currentDate);
+  let totalCal = 0, totalP = 0, totalC = 0, totalF = 0;
+  entries.forEach(e => {
+    totalCal += e.calories;
+    totalP += e.protein;
+    totalC += e.carbs;
+    totalF += e.fat;
+  });
+
+  // Ring
+  const circumference = 2 * Math.PI * 85; // ~534.07
+  const pct = Math.min(totalCal / state.calorieGoal, 1);
+  const offset = circumference * (1 - pct);
+  const ring = $('ringFill');
+  ring.style.strokeDashoffset = offset;
+  ring.classList.toggle('over', totalCal > state.calorieGoal);
+  $('ringCalories').textContent = totalCal.toLocaleString();
+  $('goalDisplay').textContent = state.calorieGoal.toLocaleString();
+
+  // Macros — rough targets based on 2200 cal: ~82g protein, ~275g carbs, ~73g fat
+  const pctScale = state.calorieGoal / 2200;
+  const proteinTarget = Math.round(82 * pctScale);
+  const carbsTarget = Math.round(275 * pctScale);
+  const fatTarget = Math.round(73 * pctScale);
+
+  $('macroProtein').textContent = totalP + 'g';
+  $('macroCarbs').textContent = totalC + 'g';
+  $('macroFat').textContent = totalF + 'g';
+  $('barProtein').style.width = Math.min(totalP / proteinTarget * 100, 100) + '%';
+  $('barCarbs').style.width = Math.min(totalC / carbsTarget * 100, 100) + '%';
+  $('barFat').style.width = Math.min(totalF / fatTarget * 100, 100) + '%';
+
+  // Food log
+  const logEl = $('foodLog');
+  if (entries.length === 0) {
+    logEl.innerHTML = '<div class="empty-state">No food logged yet today.<br>Tap the + tab to add food.</div>';
+  } else {
+    logEl.innerHTML = entries.map(e => `
+      <div class="food-entry">
+        <div class="food-info">
+          <div class="food-name">${esc(e.name)}</div>
+          <div class="food-meta">P:${e.protein}g C:${e.carbs}g F:${e.fat}g &middot; ${e.time}</div>
+        </div>
+        <div class="food-cals">${e.calories} cal</div>
+        <button class="delete-btn" onclick="onDelete('${e.id}')">&times;</button>
+      </div>
+    `).join('');
+  }
+}
+
+function esc(s) {
+  const d = document.createElement('div');
+  d.textContent = s;
+  return d.innerHTML;
+}
+
+function onDelete(id) {
+  if (confirm('Remove this entry?')) {
+    deleteEntry(state.currentDate, id);
+    renderDashboard();
+  }
+}
+
+function renderHistory() {
+  const dates = Object.keys(state.entries).sort().reverse();
+  const el = $('historyList');
+  if (dates.length === 0) {
+    el.innerHTML = '<div class="empty-state">No history yet.<br>Start logging food to see your history.</div>';
+    return;
+  }
+  el.innerHTML = dates.map(date => {
+    const entries = state.entries[date];
+    let totalCal = 0, totalP = 0, totalC = 0, totalF = 0;
+    entries.forEach(e => { totalCal += e.calories; totalP += e.protein; totalC += e.carbs; totalF += e.fat; });
+    const details = entries.map(e => `
+      <div class="food-entry">
+        <div class="food-info">
+          <div class="food-name">${esc(e.name)}</div>
+          <div class="food-meta">P:${e.protein}g C:${e.carbs}g F:${e.fat}g &middot; ${e.time}</div>
+        </div>
+        <div class="food-cals">${e.calories} cal</div>
+      </div>
+    `).join('');
+    return `
+      <div class="history-day" onclick="toggleHistoryDetail('${date}')">
+        <div class="history-day-header">
+          <span class="history-date">${formatDate(date)}</span>
+          <span class="history-cals">${totalCal} cal</span>
+        </div>
+        <div class="history-macros">P:${totalP}g &middot; C:${totalC}g &middot; F:${totalF}g</div>
+        <div class="history-detail" id="histDetail-${date}">${details}</div>
+      </div>
+    `;
+  }).join('');
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return d.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function toggleHistoryDetail(date) {
+  const el = document.getElementById('histDetail-' + date);
+  if (el) el.classList.toggle('open');
+}
+
+// ===== Search & Add =====
+let selectedFood = null;
+
+async function performSearch() {
+  const query = $('searchInput').value.trim();
+  if (!query) return;
+
+  const resultsEl = $('searchResults');
+  resultsEl.innerHTML = '<div class="loading">Searching...</div>';
+
+  // Local DB first
+  let results = searchFoodDB(query);
+  let localResults = results.map(f => ({ ...f, source: 'Local' }));
+
+  // USDA fallback if few local results
+  let usdaResults = [];
+  if (localResults.length < 3) {
+    usdaResults = await searchUSDA(query);
+  }
+
+  const all = [...localResults, ...usdaResults];
+  if (all.length === 0) {
+    resultsEl.innerHTML = '<div class="empty-state">No results found.<br>Try "Ask AI" for complex descriptions.</div>';
+    return;
+  }
+
+  resultsEl.innerHTML = all.map((f, i) => `
+    <div class="result-item" onclick="selectFood(${i})">
+      <div class="food-name">${esc(f.name)}</div>
+      <div class="food-serving">${esc(f.servingDescription)} &middot; ${f.calories} cal</div>
+      <div class="food-macros">P:${f.protein}g &middot; C:${f.carbs}g &middot; F:${f.fat}g</div>
+      <div class="result-source">${f.source === 'USDA' ? 'USDA Database' : 'Indian Food DB'}</div>
+    </div>
+  `).join('');
+
+  // Store for selection
+  window._searchResults = all;
+}
+
+async function performAISearch() {
+  const query = $('searchInput').value.trim();
+  if (!query) { alert('Type what you ate first.'); return; }
+
+  const resultsEl = $('searchResults');
+  const aiBtn = $('aiSearchBtn');
+  resultsEl.innerHTML = '<div class="loading">AI is analyzing your meal...</div>';
+  aiBtn.disabled = true;
+
+  const items = await analyzeTextWithGemini(query);
+  aiBtn.disabled = false;
+
+  if (!items || items.length === 0) {
+    resultsEl.innerHTML = '<div class="empty-state">AI could not parse the input. Try rephrasing.</div>';
+    return;
+  }
+
+  window._aiItems = items;
+
+  let html = '<div class="ai-items-list">';
+  html += '<div style="font-size:13px;color:var(--text-secondary);margin-bottom:8px;">AI identified these items — edit or add individually:</div>';
+  items.forEach((item, i) => {
+    html += `
+      <div class="ai-item">
+        <div class="food-info">
+          <div class="food-name">${esc(item.name)}</div>
+          <div class="food-meta">P:${item.protein}g C:${item.carbs}g F:${item.fat}g</div>
+        </div>
+        <div class="food-cals">${item.calories} cal</div>
+        <button class="ai-item-add" onclick="addAIItem(${i})">Add</button>
+      </div>`;
+  });
+  const totalCal = items.reduce((s, it) => s + (it.calories || 0), 0);
+  html += `<div style="text-align:center;font-size:13px;color:var(--text-secondary);margin:8px 0;">Total: ${totalCal} cal</div>`;
+  html += `<button class="ai-add-all" onclick="addAllAIItems()">Add All Items</button>`;
+  html += '</div>';
+  resultsEl.innerHTML = html;
+}
+
+function addAIItem(index) {
+  const item = window._aiItems[index];
+  if (!item) return;
+  addEntry(state.currentDate, {
+    id: uuid(),
+    name: item.name,
+    calories: Math.round(item.calories || 0),
+    protein: Math.round(item.protein || 0),
+    carbs: Math.round(item.carbs || 0),
+    fat: Math.round(item.fat || 0),
+    time: nowTime(),
+  });
+  // Mark as added visually
+  const btns = document.querySelectorAll('.ai-item-add');
+  if (btns[index]) { btns[index].textContent = 'Added'; btns[index].disabled = true; btns[index].style.opacity = '0.5'; }
+  renderDashboard();
+}
+
+function addAllAIItems() {
+  (window._aiItems || []).forEach(item => {
+    addEntry(state.currentDate, {
+      id: uuid(),
+      name: item.name,
+      calories: Math.round(item.calories || 0),
+      protein: Math.round(item.protein || 0),
+      carbs: Math.round(item.carbs || 0),
+      fat: Math.round(item.fat || 0),
+      time: nowTime(),
+    });
+  });
+  $('searchResults').innerHTML = '';
+  $('searchInput').value = '';
+  switchTab('tabToday');
+  renderDashboard();
+}
+
+function selectFood(index) {
+  const food = window._searchResults[index];
+  selectedFood = food;
+  showQtyModal(food);
+}
+
+function showQtyModal(food) {
+  $('qtyFoodName').textContent = food.name;
+  $('qtyServing').textContent = '1 serving = ' + food.servingDescription;
+  $('qtyInput').value = '1';
+  updateQtyPreview();
+  $('qtyModalOverlay').style.display = 'flex';
+}
+
+function updateQtyPreview() {
+  if (!selectedFood) return;
+  const qty = parseFloat($('qtyInput').value) || 1;
+  const cal = Math.round(selectedFood.calories * qty);
+  const p = Math.round(selectedFood.protein * qty);
+  const c = Math.round(selectedFood.carbs * qty);
+  const f = Math.round(selectedFood.fat * qty);
+  $('qtyPreview').textContent = `${cal} cal | P:${p}g C:${c}g F:${f}g`;
+}
+
+function addSelectedFood() {
+  if (!selectedFood) return;
+  const qty = parseFloat($('qtyInput').value) || 1;
+  const entry = {
+    id: uuid(),
+    name: selectedFood.name + (qty !== 1 ? ` (x${qty})` : ''),
+    calories: Math.round(selectedFood.calories * qty),
+    protein: Math.round(selectedFood.protein * qty),
+    carbs: Math.round(selectedFood.carbs * qty),
+    fat: Math.round(selectedFood.fat * qty),
+    time: nowTime(),
+  };
+  addEntry(state.currentDate, entry);
+  $('qtyModalOverlay').style.display = 'none';
+  selectedFood = null;
+  $('searchResults').innerHTML = '';
+  $('searchInput').value = '';
+  // Switch to Today tab
+  switchTab('tabToday');
+  renderDashboard();
+}
+
+// ===== Photo Handling =====
+async function handlePhoto(file) {
+  if (!file) return;
+  // Show preview
+  const previewArea = $('photoPreviewArea');
+  const url = URL.createObjectURL(file);
+  previewArea.innerHTML = `<img src="${url}" class="photo-preview" alt="Food photo">`;
+
+  const geminiEl = $('geminiResult');
+  geminiEl.innerHTML = '<div class="loading">Analyzing with Gemini AI...</div>';
+
+  const base64 = await fileToBase64(file);
+  const result = await analyzePhoto(base64);
+
+  if (!result) {
+    geminiEl.innerHTML = '<div class="empty-state">Could not analyze the photo. Try again.</div>';
+    return;
+  }
+
+  geminiEl.innerHTML = `
+    <div class="gemini-result">
+      <h4>AI Analysis Result</h4>
+      <div class="editable-row"><label>Name</label><input type="text" id="gemName" value="${esc(result.name || '')}"></div>
+      <div class="editable-row"><label>Calories</label><input type="number" id="gemCal" value="${result.calories || 0}"></div>
+      <div class="editable-row"><label>Protein</label><input type="number" id="gemP" value="${result.protein || 0}"></div>
+      <div class="editable-row"><label>Carbs</label><input type="number" id="gemC" value="${result.carbs || 0}"></div>
+      <div class="editable-row"><label>Fat</label><input type="number" id="gemF" value="${result.fat || 0}"></div>
+      <button class="confirm-btn" onclick="confirmGemini()">Add to Log</button>
+    </div>
+  `;
+}
+
+function confirmGemini() {
+  const entry = {
+    id: uuid(),
+    name: $('gemName').value || 'Unknown Food',
+    calories: parseInt($('gemCal').value) || 0,
+    protein: parseInt($('gemP').value) || 0,
+    carbs: parseInt($('gemC').value) || 0,
+    fat: parseInt($('gemF').value) || 0,
+    time: nowTime(),
+  };
+  addEntry(state.currentDate, entry);
+  $('geminiResult').innerHTML = '';
+  $('photoPreviewArea').innerHTML = '';
+  switchTab('tabToday');
+  renderDashboard();
+}
+
+// ===== Tab Navigation =====
+function switchTab(tabId) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  $(tabId).classList.add('active');
+  document.querySelector(`[data-tab="${tabId}"]`).classList.add('active');
+
+  if (tabId === 'tabToday') renderDashboard();
+  if (tabId === 'tabHistory') renderHistory();
+}
+
+// ===== Event Listeners =====
+function init() {
+  loadState();
+
+  // Date picker
+  const dp = $('datePicker');
+  dp.value = state.currentDate;
+  dp.addEventListener('change', () => {
+    state.currentDate = dp.value;
+    renderDashboard();
+  });
+
+  // Tabs
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+
+  // Search
+  $('searchBtn').addEventListener('click', performSearch);
+  $('aiSearchBtn').addEventListener('click', performAISearch);
+  $('searchInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') performSearch();
+  });
+
+  // Qty modal
+  $('qtyInput').addEventListener('input', updateQtyPreview);
+  $('qtyCancel').addEventListener('click', () => {
+    $('qtyModalOverlay').style.display = 'none';
+    selectedFood = null;
+  });
+  $('qtyAdd').addEventListener('click', addSelectedFood);
+
+  // Photo
+  $('cameraBtn').addEventListener('click', () => $('cameraInput').click());
+  $('uploadBtn').addEventListener('click', () => $('fileInput').click());
+  $('fileInput').addEventListener('change', e => { if (e.target.files[0]) handlePhoto(e.target.files[0]); e.target.value = ''; });
+  $('cameraInput').addEventListener('change', e => { if (e.target.files[0]) handlePhoto(e.target.files[0]); e.target.value = ''; });
+
+  // Settings
+  $('settingsBtn').addEventListener('click', () => {
+    $('settingGoal').value = state.calorieGoal;
+    $('settingGemini').value = state.geminiApiKey;
+    $('settingsOverlay').classList.add('open');
+  });
+  $('settingsClose').addEventListener('click', () => $('settingsOverlay').classList.remove('open'));
+  $('settingsOverlay').addEventListener('click', e => {
+    if (e.target === $('settingsOverlay')) $('settingsOverlay').classList.remove('open');
+  });
+  $('settingsSave').addEventListener('click', () => {
+    state.calorieGoal = parseInt($('settingGoal').value) || 2200;
+    state.geminiApiKey = $('settingGemini').value.trim();
+    saveState();
+    $('settingsOverlay').classList.remove('open');
+    renderDashboard();
+  });
+
+  // Initial render
+  renderDashboard();
+}
+
+init();
+</script>
+</body>
+</html>
